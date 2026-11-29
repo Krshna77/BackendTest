@@ -3,14 +3,16 @@ const jwt = require('jsonwebtoken')
 const cookie = require('cookie-parser')
 const AsyncHandler = require('../utils/AsyncHandler')
 // const ApiError = require("../utils/ApiError")
+const userSchema = require("../models/user.model")
+const ApiError = require("../utils/ApiError")
 
 
 const authRegisterController = AsyncHandler(async (req, res) => {
 
 
-    let { name, lastname, email, password, mobile } = req.body
+    let { fullName, mobile, email, password, role } = req.body
 
-    if (!name || !email || !password) {
+    if (!fullName || !email || !password) {
         throw new ApiError(422, "enter required fields")
     }
 
@@ -21,8 +23,8 @@ const authRegisterController = AsyncHandler(async (req, res) => {
 
     // const hashPass = await bcrypt.hash(password, 10);
 
-    const newuser = await userModel.create({
-        name, lastname, email, password, mobile
+    const newuser = await userSchema.create({
+        fullName, mobile, email, password, role
     })
 
 
@@ -43,15 +45,15 @@ const authRegisterController = AsyncHandler(async (req, res) => {
 const authcontrollerLogin = AsyncHandler(async (req, res) => {
     let { email, password } = req.body
 
-    const user = await userModel.findOne({ email })
+    const user = await userSchema.findOne({ email }).select("+password")
 
-    if (!user.email) {
+    if (!user) {
         throw new ApiError(401, "user doesnt Exists");
     }
 
-    const savedPassword = user.password
+    // const savedPassword = user.password
 
-    const compare = user.comparePass(password)
+    const compare = await user.comparePass(password)
     //  await bcrypt.compare(password, savedPassword)
 
     if (!compare) {
@@ -60,9 +62,25 @@ const authcontrollerLogin = AsyncHandler(async (req, res) => {
 
     const userID = user._id
 
-    const token = jwt.sign({ id: userID }, process.env.JWT_SECRET_KEY, { expiresIn: "1h" });
+    const accessToken = user.generateAccessToken();
+    const refreshToken = user.generateRefreshToken();
 
-    res.cookie("token", token);
+    // 5. Save refresh token (if your schema has this field)
+    user.refreshToken = refreshToken;
+    await user.save({ validateBeforeSave: false });
+
+    // 6. Set cookies
+    res.cookie("accessToken", accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict"
+    });
+
+    res.cookie("refreshToken", refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict"
+    });
 
     return res.status(200).json({
         success: true,

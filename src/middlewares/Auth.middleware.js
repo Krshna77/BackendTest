@@ -1,7 +1,10 @@
-const jwt = require('jsonwebtoken')
-const ApiError = require("./ApiError");
+const jwt = require('jsonwebtoken');
+const AsyncHandler = require('../utils/AsyncHandler');
+const ApiError = require('../utils/ApiError');
+// const ApiError = require("./");
+const userSchema = require("../models/user.model")
 
-const verifyJWT = asyncHandler(async (req, res, next) => {
+const verifyJWT = AsyncHandler(async (req, res, next) => {
     const token =
         req.cookies?.accessToken ||
         req.headers.authorization?.replace("Bearer ", "");
@@ -9,7 +12,8 @@ const verifyJWT = asyncHandler(async (req, res, next) => {
     if (!token) throw new ApiError(401, "Unauthorized: access token missing");
 
     const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
-    const user = await User.findById(decoded._id);
+
+    const user = await userSchema.findById(decoded._id);
     if (!user) throw new ApiError(401, "Invalid access token");
 
     req.user = user;

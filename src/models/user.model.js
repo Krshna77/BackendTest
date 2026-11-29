@@ -52,6 +52,9 @@ userSchema.pre("save", async function () {
 });
 
 userSchema.methods.comparePass = async function (password) {
+    if (!password || !this.password) {
+        throw new Error("Password or hashed password is missing");
+    }
     return bcrypt.compare(password, this.password);
 };
 
